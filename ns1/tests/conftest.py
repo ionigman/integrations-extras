@@ -6,7 +6,7 @@ CONFIG = {
     'api_endpoint': 'https://my.nsone.net',
     # The api authentication key.
     'api_key': 'testkey',
-    'metrics': {'qps': [{"test.com": None}], 'usage': [{"test.com": None}], 'pulsar': None},
+    'metrics': {'usage': [{"test.com": None}], 'pulsar': None},
 }
 
 CONFIG_NOMETRICS = {
@@ -27,18 +27,6 @@ CONFIG_2 = """{
     "api_endpoint": "https://my.nsone.net",
     "api_key": "testkey",
     "metrics": {
-    "qps": [
-      {
-        "test.com": [
-          {
-            "www": "A"
-          },
-          {
-            "mail": "A"
-          }
-        ]
-      }
-    ],
     "usage": [
       {
         "test.com": null
@@ -80,31 +68,6 @@ CONFIG_1 = """
       },
       {
         "www.dloc2.com": "A"
-      }
-    ],
-    "qps": [
-      {
-        "dloc.com": [
-          {
-            "www.dloc.com": "A"
-          },
-          {
-            "email.dloc.com": "A"
-          }
-        ]
-      },
-      {
-        "dloc1.com": null
-      },
-      {
-        "dloc2.com": [
-          {
-            "www.dloc2.com": "A"
-          },
-          {
-            "email.dloc2.com": "A"
-          }
-        ]
       }
     ],
     "usage": [

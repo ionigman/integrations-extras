@@ -6,7 +6,7 @@ class Ns1Url:
         self.check = check
         self.api_endpoint = api_endpoint
 
-    # generate url for QPS and usages statistics
+    # generate url for usage statistics
     # returns dictionary in form of <metric name>:<metric url>}
     def get_stats_url_usage(self, key, val, networknames):
         urlList = {}
@@ -17,7 +17,7 @@ class Ns1Url:
         metric_record = "usage.record"
         metric_type = "count"
         query_string = "?period=1h&expand=false"
-        url = NS1_ENDPOINTS["qps.usage"].format(apiendpoint=self.api_endpoint, key=key, query=query_string)
+        url = NS1_ENDPOINTS["usage"].format(apiendpoint=self.api_endpoint, key=key, query=query_string)
         # get account wide stats
         tags = [""]
         urlList[key] = [url, metric_name, tags, metric_type]
@@ -26,7 +26,7 @@ class Ns1Url:
         if networknames and len(networknames) > 0:
             for k, v in networknames.items():
                 query_string = "?period=1h&expand=false&networks={networks}".format(networks=k)
-                url = NS1_ENDPOINTS["qps.usage"].format(apiendpoint=self.api_endpoint, key=key, query=query_string)
+                url = NS1_ENDPOINTS["usage"].format(apiendpoint=self.api_endpoint, key=key, query=query_string)
                 tags = ["network:{network}".format(network=v)]
                 urlList["{key}.{netid}".format(key=key, netid=k)] = [url, metric_name, tags, metric_type]
 
@@ -41,7 +41,7 @@ class Ns1Url:
                 if networknames and len(networknames) > 0:
                     for k, v in networknames.items():
                         query_string = "?period=1h&expand=false&networks={networks}".format(networks=k)
-                        url = NS1_ENDPOINTS["qps.usage.zone"].format(
+                        url = NS1_ENDPOINTS["usage.zone"].format(
                             apiendpoint=self.api_endpoint, key=key, domain=domain, query=query_string
                         )
                         tags = ["network:{network}".format(network=v), "zone:{zone}".format(zone=domain)]
@@ -49,7 +49,7 @@ class Ns1Url:
                         urlList[urlkey] = [url, metric_name, tags, metric_type]
                 else:
                     query_string = "?period=1h&expand=false"
-                    url = NS1_ENDPOINTS["qps.usage.zone"].format(
+                    url = NS1_ENDPOINTS["usage.zone"].format(
                         apiendpoint=self.api_endpoint, key=key, domain=domain, query=query_string
                     )
                     tags = [r"zone:{zone}".format(zone=domain)]
@@ -67,7 +67,7 @@ class Ns1Url:
                             if networknames and len(networknames) > 0:
                                 for k, v in networknames.items():
                                     query_string = "?period=1h&expand=false&networks={networks}".format(networks=k)
-                                    url = NS1_ENDPOINTS["qps.usage.record"].format(
+                                    url = NS1_ENDPOINTS["usage.record"].format(
                                         apiendpoint=self.api_endpoint,
                                         key=key,
                                         domain=domain,
@@ -87,7 +87,7 @@ class Ns1Url:
                                     urlList[urlkey] = [url, metric_record, tags, metric_type]
                             else:
                                 query_string = "?period=1h&expand=false"
-                                url = NS1_ENDPOINTS["qps.usage.record"].format(
+                                url = NS1_ENDPOINTS["usage.record"].format(
                                     apiendpoint=self.api_endpoint,
                                     key=key,
                                     domain=domain,
@@ -103,61 +103,6 @@ class Ns1Url:
                                 urlkey = "{key}.{record}.{rectype}".format(key=key, record=rname, rectype=rtype)
                                 urlList[urlkey] = [url, metric_record, tags, metric_type]
 
-        return urlList
-
-    # generate url for QPS statistics
-    # returns dictionary in form of <metric name>:<metric url>}
-    def get_stats_url_qps(self, key, val):
-        urlList = {}
-        query_string = ""
-        metric_name = "qps"
-        metric_zone = "qps.zone"
-        metric_record = "qps.record"
-        metric_type = "gauge"
-        url = NS1_ENDPOINTS["qps.usage"].format(apiendpoint=self.api_endpoint, key="qps", query=query_string)
-        # get account wide stats
-        tags = [""]
-        urlList[key] = [url, metric_name, tags, metric_type]
-
-        if not val:
-            return urlList
-        for zoneDict in val:
-            # zone is again dictionary, with zone name as key and records as list of objects
-            for domain, records in zoneDict.items():
-                # here, domain is zone name, records is list of records and record types
-                url = NS1_ENDPOINTS["qps.usage.zone"].format(
-                    apiendpoint=self.api_endpoint, key=key, domain=domain, query=query_string
-                )
-                tags = ["zone:{zone}".format(zone=domain)]
-                urlList["{key}.{domain}".format(key=key, domain=domain)] = [url, metric_zone, tags, metric_type]
-
-                if not records:
-                    # if records are not specified, get all records for the zone, then build url for each record
-                    records = self.check.get_zone_records(domain)
-                    for rec in records:
-                        for k, v in rec.items():
-                            print("{k} = {v}".format(k=k, v=v))
-
-                if records:
-                    for rec in records:
-                        for rname, rtype in rec.items():
-                            url = NS1_ENDPOINTS["qps.usage.record"].format(
-                                apiendpoint=self.api_endpoint,
-                                key=key,
-                                domain=domain,
-                                record=rname,
-                                rectype=rtype,
-                                query=query_string,
-                            )
-                            tags = [
-                                r"zone:{zone}".format(zone=domain),
-                                "record:{record}".format(record=rname),
-                                "type:{rectype}".format(rectype=rtype),
-                            ]
-                            urlkey = "{key}.{record}.{rectype}".format(key=key, record=rname, rectype=rtype)
-                            urlList[urlkey] = [url, metric_record, tags, metric_type]
-                else:
-                    urlList[urlkey] = [url, metric_record, tags, metric_type]
         return urlList
 
     def get_zone_info_url(self, key, val):

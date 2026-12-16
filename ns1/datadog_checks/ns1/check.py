@@ -55,8 +55,8 @@ class Ns1Check(AgentCheck):
         # create URLs to query API for all configured metrics
         checkUrl = self.create_url(self.metrics, self.query_params, self.networks)
 
-        for k, v in checkUrl.items():
-            try:
+        try:
+            for k, v in checkUrl.items():
                 url, name, tags, metric_type = v
                 # Query API to get metrics
                 res = self.get_stats(url)
@@ -70,10 +70,10 @@ class Ns1Check(AgentCheck):
                     # send metric to datadog if extraction was successful
                     if status:
                         self.send_metrics(name, val, tags, metric_type)
-            except Exception:
-                raise
-        # save counters for next run
-        self.set_usage_count()
+        finally:
+            # save counters for next run, even if a later metric failed, so that the deltas
+            # already submitted in this run are not submitted again on the next one
+            self.set_usage_count()
         msg = 'NS1 metrics check run for NS1 API endpoint %s was successful' % self.api_endpoint
         self.service_check(self.NS1_SERVICE_CHECK, AgentCheck.OK, message=msg)
 
@@ -153,26 +153,31 @@ class Ns1Check(AgentCheck):
 
     def extract_metric(self, key, result):
         # Various NS1 APis are returning different data structures, extract values depending on which API was called
+        # Keys are built in ns1_url_utils, route on their prefix only: the rest of the key contains
+        # user supplied zone and record names, which can contain any word (e.g. "bottle.com" contains "ttl")
         try:
-            if "usage" in key:
+            if key.startswith("usage"):
                 # usage api result has its own structure
                 res, status = self.extract_usage_count(key, result)
-            elif "billing" in key:
+            elif key.startswith("account.billing"):
                 res, status = self.extract_billing(result)
-            elif "ttl" in key:
+            elif key.startswith("account.ttl"):
                 res, status = self.extract_records_ttl(result)
-            elif "pulsar.performance" in key:
+            elif key.startswith("pulsar.performance"):
                 res, status = self.extract_pulsar_response_time(result)
-            elif "pulsar.availability" in key:
+            elif key.startswith("pulsar.availability"):
                 res, status = self.extract_pulsar_availability(result)
-            elif "pulsar.decisions" == key:
+            elif key == "pulsar.decisions":
                 res, status = self.extract_pulsar_count_by_job(key, result)
-            elif "pulsar" in key:
+            elif key.startswith("pulsar"):
                 res, status = self.extract_pulsar_count(key, result)
-            
+            else:
+                self.log.warning("%s unknown metric key %s", self.LOG_MSG_PREFIX, key)
+                return None, False
 
             return res, status
         except Exception:
+            self.log.warning("%s failed to extract metric %s", self.LOG_MSG_PREFIX, key, exc_info=True)
             return None, False
 
     def get_pulsar_applications(self):
@@ -184,6 +189,34 @@ class Ns1Check(AgentCheck):
             jobs = self.get_stats(joburl)
             apps[app["appid"]] = [app["name"], jobs]
         return apps
+
+    def _delta_since_last(self, key, graph):
+        # graph is a list of [timestamp, count] buckets. Compare it with the [timestamp, count]
+        # saved in self.usage_count[key], update the saved value and return the count to submit:
+        # growth of the saved bucket plus the full count of every bucket newer than it.
+        latest_timestamp, latest_count = max(graph, key=lambda x: x[0])
+        prev = self.usage_count.get(key)
+
+        # no saved timestamp (missing key or [0, 0] default): report only the latest bucket
+        # instead of the whole window to avoid a one-time spike
+        if prev and prev[0]:
+            prev_timestamp, prev_count = prev
+            newer = [point for point in graph if point[0] > prev_timestamp]
+            same = [point for point in graph if point[0] == prev_timestamp]
+
+            if newer or same:
+                delta = sum(count for _, count in newer)
+                if same:
+                    # don't submit count if it didn't increase
+                    delta += max(same[0][1] - prev_count, 0)
+                if newer:
+                    self.usage_count[key] = [latest_timestamp, latest_count]
+                else:
+                    self.usage_count[key] = [prev_timestamp, max(prev_count, latest_count)]
+                return delta
+
+        self.usage_count[key] = [latest_timestamp, latest_count]
+        return latest_count
 
     def extract_pulsar_count_by_job(self, key, jsonResult):
         try:
@@ -207,27 +240,12 @@ class Ns1Check(AgentCheck):
                     curr_timestamp = res[0][0]
                     curr_count = res[0][1]
 
-                    # find this metric in usage count
                     jobkey = key + "." + jobid
-                    if jobkey in self.usage_count:
-                        prev_timestamp = self.usage_count[jobkey][0]
-                        prev_count = self.usage_count[jobkey][1]
-                        if curr_timestamp == prev_timestamp:
-                            # don't submit count if it didn't increase
-                            if curr_count >= prev_count:
-                                self.usage_count[jobkey] = [prev_timestamp, curr_count]
-                                result[jobkey] = curr_count - prev_count
-                            else:
-                                result[jobkey] = 0
-                        else:
-                            self.usage_count[jobkey] = [curr_timestamp, curr_count]
-                            result[jobkey] = curr_count
-                    else:
-                        self.usage_count[jobkey] = [curr_timestamp, curr_count]
-                        result[jobkey] = curr_count
+                    result[jobkey] = self._delta_since_last(jobkey, [[curr_timestamp, curr_count]])
 
             return result, True
         except Exception:
+            self.log.warning("%s failed to extract pulsar job counts for %s", self.LOG_MSG_PREFIX, key, exc_info=True)
             return None, False
 
     def extract_pulsar_count(self, key, jsonResult):
@@ -257,25 +275,11 @@ class Ns1Check(AgentCheck):
                     else:
                         curr_count = curr_count + res[0][1]
 
-            # find this metric in usage count
-            if key in self.usage_count:
-                prev_timestamp = self.usage_count[key][0]
-                prev_count = self.usage_count[key][1]
-                if curr_timestamp == prev_timestamp:
-                    if curr_count >= prev_count:
-                        self.usage_count[key] = [prev_timestamp, curr_count]
-                        result = curr_count - prev_count
-                    else:
-                        result = 0
-                else:
-                    self.usage_count[key] = [curr_timestamp, curr_count]
-                    result = curr_count
-            else:
-                self.usage_count[key] = [curr_timestamp, curr_count]
-                result = curr_count
+            result = self._delta_since_last(key, [[curr_timestamp, curr_count]])
 
             return result, True
         except Exception:
+            self.log.warning("%s failed to extract pulsar count for %s", self.LOG_MSG_PREFIX, key, exc_info=True)
             return None, False
 
     def extract_pulsar_response_time(self, jsonResult):
@@ -294,6 +298,7 @@ class Ns1Check(AgentCheck):
             response_time = res[0][1]
             return response_time, True
         except Exception:
+            self.log.warning("%s failed to extract pulsar response time", self.LOG_MSG_PREFIX, exc_info=True)
             return None, False
 
     def extract_pulsar_availability(self, jsonResult):
@@ -308,38 +313,22 @@ class Ns1Check(AgentCheck):
                 else:
                     return None, False
         except Exception:
+            self.log.warning("%s failed to extract pulsar availability", self.LOG_MSG_PREFIX, exc_info=True)
             return None, False
 
     def extract_usage_count(self, key, jsonResult):
         try:
+            # usage api will return array of dictionaries, one per network. Without a "networks" filter
+            # the first element is always network 0; with networks=X in the url (see get_stats_url_usage)
+            # the result only contains that network, so the first element is the one we want.
             graph = jsonResult[0]["graph"]
-            # usage api will return array of dictionaries, we want to get 'graph' object
-            # which in turn is list of lists, each element being [timestamp, query_count]
-            # so, get last query count from result.
-            # Sort by timestamp descending order to make sure we get latest
-            res = sorted(graph, key=lambda x: x[0], reverse=True)
-
-            curr_timestamp = res[0][0]
-            curr_count = res[0][1]
-            # find this metric in usage count
-            if key in self.usage_count:
-                prev_timestamp = self.usage_count[key][0]
-                prev_count = self.usage_count[key][1]
-                if curr_timestamp == prev_timestamp:
-                    if curr_count >= prev_count:
-                        self.usage_count[key] = [prev_timestamp, curr_count]
-                        result = curr_count - prev_count
-                    else:
-                        result = 0
-                else:
-                    self.usage_count[key] = [curr_timestamp, curr_count]
-                    result = curr_count
-            else:
-                self.usage_count[key] = [curr_timestamp, curr_count]
-                result = curr_count
+            # 'graph' is list of lists, each element being [timestamp, query_count]
+            # each element is the count for its own time bucket, so submit what is new since last run
+            result = self._delta_since_last(key, graph)
 
             return result, True
         except Exception:
+            self.log.warning("%s failed to extract usage count for %s", self.LOG_MSG_PREFIX, key, exc_info=True)
             return None, False
 
     def extract_records_ttl(self, jsonResult):
@@ -349,6 +338,7 @@ class Ns1Check(AgentCheck):
                 zoneTtl[zone["domain"]] = zone["ttl"]
             return zoneTtl, True
         except Exception:
+            self.log.warning("%s failed to extract record TTLs", self.LOG_MSG_PREFIX, exc_info=True)
             return None, False
 
     def extract_billing(self, jsonResult):
@@ -364,6 +354,7 @@ class Ns1Check(AgentCheck):
             }
             return billing, True
         except Exception:
+            self.log.warning("%s failed to extract billing", self.LOG_MSG_PREFIX, exc_info=True)
             return None, False
 
     def get_stats(self, url):

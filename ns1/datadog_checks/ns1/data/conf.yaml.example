@@ -48,7 +48,7 @@ instances:
     ## Each individual entry within the metric dictionary is optional,
     ## however at least one has to be present
     ## i.e. you must specify at least one of the following:
-    ## qps, usage, account, pulsar, pulsar_by_app, pulsar_by_record
+    ## usage, account, pulsar, pulsar_by_app, pulsar_by_record
     #
     metrics:
     ## @param pulsar - boolean - optional
@@ -77,18 +77,6 @@ instances:
     #     - 1xy4sn3: 1b1o94j
     #     - 1xy4sn3: 1uy3acz
       
-    ## @param qps - list - optional
-    ## (Queries per second)
-    ## if parameter is present, QPS statistics will be reported account-wide
-    ## you can specify an array of domain names to additionally 
-    ## report qps for each domain separately
-    ## if sub-array of records within domain is specified, 
-    ## qps will be reported for each record separatelly
-    #
-    #   qps:
-    #     - test.com:
-    #       - www.test.com: A
-
     ## @param usage - list - optional
     ## (Number of queries)
     ## if parameter is present, usage statistics will be reported account-wide

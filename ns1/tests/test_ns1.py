@@ -196,9 +196,6 @@ def test_url_gen(aggregator, instance_1, requests_mock):
 
     assert len(checkUrl) > 0
     assert check.api_endpoint is not None
-    # qps
-    assert checkUrl["qps"][0] == "https://my.nsone.net/v1/stats/qps"
-    assert checkUrl["qps.dloc.com"][0] == "https://my.nsone.net/v1/stats/qps/dloc.com"
     # usage
     assert checkUrl["usage"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false"
     assert checkUrl["usage.0"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false&networks=0"
@@ -479,6 +476,57 @@ def test_usage_count(aggregator, instance_1):
     assert check.usage_count["usage"] == [1619220600, 758]
 
 
+def test_usage_count_buckets(aggregator, instance_1):
+    check = Ns1Check('ns1', {}, [instance_1])
+    result = json.loads(USAGE_RESULT)
+
+    # saved bucket grew and a newer bucket appeared: growth (1410 - 1000) + new bucket (758)
+    check.usage_count = {"usage": [1619218800, 1000]}
+    usage, status = check.extract_usage_count("usage", result)
+    assert status
+    assert usage == 410 + 758
+    assert check.usage_count["usage"] == [1619220600, 758]
+
+    # missed runs: saved bucket is the oldest one, all newer buckets are reported
+    check.usage_count = {"usage": [1619217000, 1408]}
+    usage, status = check.extract_usage_count("usage", result)
+    assert usage == 1410 + 758
+    assert check.usage_count["usage"] == [1619220600, 758]
+
+    # nothing new
+    usage, status = check.extract_usage_count("usage", result)
+    assert usage == 0
+    assert check.usage_count["usage"] == [1619220600, 758]
+
+    # same bucket grew
+    check.usage_count = {"usage": [1619220600, 700]}
+    usage, status = check.extract_usage_count("usage", result)
+    assert usage == 58
+    assert check.usage_count["usage"] == [1619220600, 758]
+
+    # same bucket count decreased: nothing submitted, saved count is kept
+    check.usage_count = {"usage": [1619220600, 800]}
+    usage, status = check.extract_usage_count("usage", result)
+    assert usage == 0
+    assert check.usage_count["usage"] == [1619220600, 800]
+
+    # saved timestamp newer than anything returned: report latest bucket and reset the saved value
+    check.usage_count = {"usage": [1619999999, 5]}
+    usage, status = check.extract_usage_count("usage", result)
+    assert usage == 758
+    assert check.usage_count["usage"] == [1619220600, 758]
+
+    # first run (no saved key): only the latest bucket is reported, not the whole window
+    check.usage_count = {}
+    usage, status = check.extract_usage_count("usage", result)
+    assert usage == 758
+    assert check.usage_count["usage"] == [1619220600, 758]
+
+    # empty graph
+    usage, status = check.extract_usage_count("usage", [{"graph": []}])
+    assert status is False
+
+
 def test_pulsar_count(aggregator, instance_1):
     check = Ns1Check('ns1', {}, [instance_1])
     check.usage_count = {"test": [0, 0]}
@@ -523,46 +571,6 @@ def test_extractPulsarResponseTime(aggregator, instance_1):
 
     rtime, status = check.extract_metric("pulsar.performance", json.loads(PULSAR_RESULT_PERFORMANCE))
     assert rtime == 46.605
-    assert status
-
-
-def test_extract_qps(aggregator, instance_1):
-    check = Ns1Check('ns1', {}, [instance_1])
-    qps_result = """
-    {
-        "qps": 0.025
-    }
-    """
-    qps, status = check.extract_metric("qps", json.loads(qps_result))
-    assert qps == 0.025
-    assert status
-
-
-def test_extract_peak_lps(aggregator, instance_1):
-    check = Ns1Check('ns1', {}, [instance_1])
-    lsp_result = """
-    [
-        {
-            "graph": [
-            [
-                1600171200,
-                4
-            ],
-            [
-                1600173000,
-                1
-            ]
-            ],
-            "period": "24h",
-            "aggregation": "peak"
-        }
-    ]
-    """
-    lps, status = check.extract_peak_lps(json.loads(lsp_result))
-    assert lps == 1
-    assert status
-    lps, status = check.extract_metric("peak_lps", json.loads(lsp_result))
-    assert lps == 1
     assert status
 
 
@@ -643,7 +651,7 @@ def test_extract_records_ttl(aggregator, instance_1):
     zonettl, status = check.extract_records_ttl(json.loads(zone_result))
     assert zonettl["dloc.com"] == 3600
     assert status
-    zonettl, status = check.extract_metric("ttl", json.loads(zone_result))
+    zonettl, status = check.extract_metric("account.ttl.test.com", json.loads(zone_result))
     assert zonettl["dloc.com"] == 3600
     assert status
 
@@ -716,7 +724,7 @@ def test_extract_billing(aggregator, instance_1):
     assert billing["records"]["usage"] == 31
     assert billing["records"]["limit"] == 50
     assert status
-    billing, status = check.extract_metric("billing", json.loads(billing_result))
+    billing, status = check.extract_metric("account.billing", json.loads(billing_result))
     assert billing["queries"]["usage"] == 1509129
     assert billing["queries"]["limit"] == 500000
     assert billing["records"]["usage"] == 31
@@ -740,6 +748,68 @@ def test_read_prev_usage_count(aggregator, instance_1):
     check.usage_count_fname = 'ns1_usage_count.txt'
     check.get_usage_count()
     assert check.usage_count["usage"] == [0, 0]
+
+
+def test_check_saves_usage_count_on_failure(aggregator, instance_1):
+    check = Ns1Check('ns1', {}, [instance_1])
+    check.usage_count = {"usage": [0, 0]}
+    saved = []
+    check.set_usage_count = lambda: saved.append(json.dumps(check.usage_count))
+    check.get_usage_count = lambda: None
+    check.create_url = lambda *args: {"usage": ("url1", "usage", [], "count"), "other": ("url2", "other", [], "count")}
+
+    def get_stats(url):
+        if url == "url2":
+            raise RuntimeError("boom")
+        return json.loads(USAGE_RESULT)
+
+    check.get_stats = get_stats
+
+    with pytest.raises(RuntimeError):
+        check.check(None)
+
+    # counters updated by the first metric are saved although the second one failed
+    assert saved == [json.dumps({"usage": [1619220600, 758]})]
+
+
+def test_extract_metric_routing(aggregator, instance_1):
+    check = Ns1Check('ns1', {}, [instance_1])
+    extractors = {
+        "extract_usage_count": "usage",
+        "extract_billing": "billing",
+        "extract_records_ttl": "ttl",
+        "extract_pulsar_response_time": "performance",
+        "extract_pulsar_availability": "availability",
+        "extract_pulsar_count_by_job": "decisions_by_job",
+        "extract_pulsar_count": "pulsar_count",
+    }
+    for method, name in extractors.items():
+        setattr(check, method, lambda *args, name=name: (name, True))
+
+    expected = {
+        "usage": "usage",
+        "usage.0": "usage",
+        "usage.test.com.0": "usage",
+        "usage.www.test.com.A": "usage",
+        "account.billing": "billing",
+        "account.ttl.test.com": "ttl",
+        "pulsar.performance.1xy4sn3.1b1o94j": "performance",
+        "pulsar.availability.1xy4sn3.1b1o94j": "availability",
+        "pulsar.decisions": "decisions_by_job",
+        "pulsar.decisions.insufficient": "pulsar_count",
+        "pulsar.routemap.hit": "pulsar_count",
+        "pulsar.decisions.www.test.com.A": "pulsar_count",
+        # zone and record names containing a keyword must not change the routing
+        "account.ttl.usage.com": "ttl",
+        "account.ttl.billing.com": "ttl",
+        "pulsar.decisions.bottle.com.A": "pulsar_count",
+        "pulsar.routemap.hit.bottle.com.A": "pulsar_count",
+        "pulsar.decisions.usage.test.com.A": "pulsar_count",
+    }
+    for key, name in expected.items():
+        assert check.extract_metric(key, {}) == (name, True), key
+
+    assert check.extract_metric("unknown.key", {}) == (None, False)
 
 
 def test_remove_prefix(aggregator, instance_1):

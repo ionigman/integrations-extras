@@ -47,7 +47,7 @@
       },
       "metrics": {
         "prefix": "ns1.",
-        "check": "ns1.qps",
+        "check": "ns1.usage",
         "metadata_path": "metadata.csv"
       },
       "service_checks": {
