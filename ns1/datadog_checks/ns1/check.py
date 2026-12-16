@@ -91,9 +91,7 @@ class Ns1Check(AgentCheck):
         checkUrl = {}
 
         for key, val in metrics.items():
-            if key == "qps":
-                checkUrl.update(self.ns1.get_stats_url_qps(key, val))
-            elif key == "usage":
+            if key == "usage":
                 networknames = None
                 if networks and len(networks) > 0:
                     networknames = self.get_networks(networks)
@@ -156,11 +154,8 @@ class Ns1Check(AgentCheck):
     def extract_metric(self, key, result):
         # Various NS1 APis are returning different data structures, extract values depending on which API was called
         try:
-            if "qps" in key:
-                res = result["qps"]
-                status = True
-            elif "usage" in key or "leases" in key:
-                # usage and leases api result have same structure
+            if "usage" in key:
+                # usage api result has its own structure
                 res, status = self.extract_usage_count(key, result)
             elif "billing" in key:
                 res, status = self.extract_billing(result)
@@ -174,9 +169,7 @@ class Ns1Check(AgentCheck):
                 res, status = self.extract_pulsar_count_by_job(key, result)
             elif "pulsar" in key:
                 res, status = self.extract_pulsar_count(key, result)
-            elif "peak_lps" in key:
-                # usage, leases and lps api result have same structure
-                res, status = self.extract_peak_lps(result)
+            
 
             return res, status
         except Exception:
@@ -314,16 +307,6 @@ class Ns1Check(AgentCheck):
                     return percent_available, True
                 else:
                     return None, False
-        except Exception:
-            return None, False
-
-    def extract_peak_lps(self, jsonResult):
-        try:
-            graph = jsonResult[0]["graph"]
-            res = sorted(graph, key=lambda x: x[0], reverse=True)
-            curr_lps = res[0][1]
-            return curr_lps, True
-
         except Exception:
             return None, False
 
