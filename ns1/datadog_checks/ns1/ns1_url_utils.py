@@ -8,8 +8,8 @@ class Ns1Url:
 
     # generate url for usage statistics
     # returns dictionary in form of <metric name>:<metric url>}
-    def get_stats_url_usage(self, key, val, networknames):
-        urlList = {}
+    def get_stats_url_usage(self, key, val, network_names):
+        url_list = {}
         query_string = ""
 
         metric_name = "usage"
@@ -20,33 +20,33 @@ class Ns1Url:
         url = NS1_ENDPOINTS["usage"].format(apiendpoint=self.api_endpoint, key=key, query=query_string)
         # get account wide stats
         tags = [""]
-        urlList[key] = [url, metric_name, tags, metric_type]
+        url_list[key] = [url, metric_name, tags, metric_type]
 
         # if list of networks is supplied, query account-wide for each network as well
-        if networknames and len(networknames) > 0:
-            for k, v in networknames.items():
+        if network_names and len(network_names) > 0:
+            for k, v in network_names.items():
                 query_string = "?period=1h&expand=false&networks={networks}".format(networks=k)
                 url = NS1_ENDPOINTS["usage"].format(apiendpoint=self.api_endpoint, key=key, query=query_string)
                 tags = ["network:{network}".format(network=v)]
-                urlList["{key}.{netid}".format(key=key, netid=k)] = [url, metric_name, tags, metric_type]
+                url_list["{key}.{netid}".format(key=key, netid=k)] = [url, metric_name, tags, metric_type]
 
         if not val:
-            return urlList
+            return url_list
 
-        for zoneDict in val:
+        for zone_dict in val:
             # zone is again dictionary, with zone name as key and records as list of objects
-            for domain, records in zoneDict.items():
+            for domain, records in zone_dict.items():
                 # here, domain is zone name, records is list of records and record types
                 # if list of networks is supplied, query zone for each network as well
-                if networknames and len(networknames) > 0:
-                    for k, v in networknames.items():
+                if network_names and len(network_names) > 0:
+                    for k, v in network_names.items():
                         query_string = "?period=1h&expand=false&networks={networks}".format(networks=k)
                         url = NS1_ENDPOINTS["usage.zone"].format(
                             apiendpoint=self.api_endpoint, key=key, domain=domain, query=query_string
                         )
                         tags = ["network:{network}".format(network=v), "zone:{zone}".format(zone=domain)]
                         urlkey = r"{key}.{domain}.{netid}".format(key=key, domain=domain, netid=k)
-                        urlList[urlkey] = [url, metric_name, tags, metric_type]
+                        url_list[urlkey] = [url, metric_name, tags, metric_type]
                 else:
                     query_string = "?period=1h&expand=false"
                     url = NS1_ENDPOINTS["usage.zone"].format(
@@ -54,7 +54,7 @@ class Ns1Url:
                     )
                     tags = [r"zone:{zone}".format(zone=domain)]
 
-                    urlList[r"{key}.{domain}".format(key=key, domain=domain)] = [url, metric_zone, tags, metric_type]
+                    url_list[r"{key}.{domain}".format(key=key, domain=domain)] = [url, metric_zone, tags, metric_type]
 
                 if not records:
                     # if records are not specified, get all records for the zone, then build url for each record
@@ -64,8 +64,8 @@ class Ns1Url:
                 if records:
                     for rec in records:
                         for rname, rtype in rec.items():
-                            if networknames and len(networknames) > 0:
-                                for k, v in networknames.items():
+                            if network_names and len(network_names) > 0:
+                                for k, v in network_names.items():
                                     query_string = "?period=1h&expand=false&networks={networks}".format(networks=k)
                                     url = NS1_ENDPOINTS["usage.record"].format(
                                         apiendpoint=self.api_endpoint,
@@ -84,7 +84,7 @@ class Ns1Url:
                                     urlkey = "{key}.{record}.{rectype}.{netid}".format(
                                         key=key, record=rname, rectype=rtype, netid=k
                                     )
-                                    urlList[urlkey] = [url, metric_record, tags, metric_type]
+                                    url_list[urlkey] = [url, metric_record, tags, metric_type]
                             else:
                                 query_string = "?period=1h&expand=false"
                                 url = NS1_ENDPOINTS["usage.record"].format(
@@ -101,45 +101,45 @@ class Ns1Url:
                                     "type:{rectype}".format(rectype=rtype),
                                 ]
                                 urlkey = "{key}.{record}.{rectype}".format(key=key, record=rname, rectype=rtype)
-                                urlList[urlkey] = [url, metric_record, tags, metric_type]
+                                url_list[urlkey] = [url, metric_record, tags, metric_type]
 
-        return urlList
+        return url_list
 
     def get_zone_info_url(self, key, val):
-        urlList = {}
+        url_list = {}
 
         if not val:
-            return urlList
-        for accDict in val:
-            for _, domainList in accDict.items():
+            return url_list
+        for account_dict in val:
+            for _, domain_list in account_dict.items():
                 metric_record = "ttl"
                 metric_type = "gauge"
-                if domainList:
-                    for domain in domainList:
+                if domain_list:
+                    for domain in domain_list:
                         tags = [r"record:{zone}".format(zone=domain)]
                         url = NS1_ENDPOINTS["ttl"].format(apiendpoint=self.api_endpoint, domain=domain)
-                        urlList[r"{key}.ttl.{domain}".format(key=key, domain=domain)] = [
+                        url_list[r"{key}.ttl.{domain}".format(key=key, domain=domain)] = [
                             url,
                             metric_record,
                             tags,
                             metric_type,
                         ]
-        return urlList
+        return url_list
 
     def get_plan_details_url(self, key, val):
-        urlList = {}
+        url_list = {}
 
         # get account plan limits
         url = NS1_ENDPOINTS["billing"].format(apiendpoint=self.api_endpoint)
         tags = [""]
         metric_record = "billing"
         metric_type = "gauge"
-        urlList["{key}.billing".format(key=key)] = [url, metric_record, tags, metric_type]
+        url_list["{key}.billing".format(key=key)] = [url, metric_record, tags, metric_type]
 
-        return urlList
+        return url_list
 
     def get_pulsar_by_record_url(self, val, query_params):
-        urlList = {}
+        url_list = {}
         query_string = "?period=1h&"
         if query_params:
             if "pulsar_geo" in query_params and query_params["pulsar_geo"] != "*":
@@ -158,7 +158,7 @@ class Ns1Url:
                     apiendpoint=self.api_endpoint, query=query_string + "&agg=jobid&record=" + domain + "_" + rectype
                 )
                 k = r"pulsar.decisions.{rec_name}.{rec_type}".format(rec_name=domain, rec_type=rectype)
-                urlList[k] = [url, metric_record, tags, metric_type]
+                url_list[k] = [url, metric_record, tags, metric_type]
 
                 metric_record = "pulsar.routemap.hit.record"
                 # route map hits by record
@@ -166,19 +166,19 @@ class Ns1Url:
                     apiendpoint=self.api_endpoint, rec_name=domain, rec_type=rectype, query=query_string
                 )
                 k = r"pulsar.routemap.hit.{rec_name}.{rec_type}".format(rec_name=domain, rec_type=rectype)
-                urlList[k] = [url, metric_record, tags, metric_type]
+                url_list[k] = [url, metric_record, tags, metric_type]
                 metric_record = "pulsar.routemap.miss.record"
                 # route map misses by record
                 url = NS1_ENDPOINTS["pulsar.routemap.miss.record"].format(
                     apiendpoint=self.api_endpoint, rec_name=domain, rec_type=rectype, query=query_string
                 )
                 k = r"pulsar.routemap.miss.{rec_name}.{rec_type}".format(rec_name=domain, rec_type=rectype)
-                urlList[k] = [url, metric_record, tags, metric_type]
-        return urlList
+                url_list[k] = [url, metric_record, tags, metric_type]
+        return url_list
 
     def get_pulsar_by_app_url(self, val, pulsar_apps, query_params):
         # pulsar by app
-        urlList = {}
+        url_list = {}
         metric_type = "gauge"
         query_string = "?"
         if query_params:
@@ -207,7 +207,7 @@ class Ns1Url:
                         )
                         metric_record = "pulsar.performance"
                         k = "pulsar.performance.{app_id}.{job_id}".format(app_id=appid, job_id=jobid)
-                        urlList[k] = [url, metric_record, tags, metric_type]
+                        url_list[k] = [url, metric_record, tags, metric_type]
 
                         # pulsar availability data
                         url = NS1_ENDPOINTS["pulsar.availability"].format(
@@ -215,11 +215,11 @@ class Ns1Url:
                         )
                         metric_record = "pulsar.availability"
                         k = "pulsar.availability.{app_id}.{job_id}".format(app_id=appid, job_id=jobid)
-                        urlList[k] = [url, metric_record, tags, metric_type]
-        return urlList
+                        url_list[k] = [url, metric_record, tags, metric_type]
+        return url_list
 
     def get_pulsar_url(self, query_params):
-        urlList = {}
+        url_list = {}
         query_string = "?"
         # for "pulsar" group of endpoints, override settings and always use period = 1h
         # to get properly sumarized stats
@@ -238,7 +238,7 @@ class Ns1Url:
 
         # pulsar decisions account wide
         url = NS1_ENDPOINTS[keyname].format(apiendpoint=self.api_endpoint, query=query_string + "&agg=jobid")
-        urlList[keyname] = [url, metric_record, tags, metric_type]
+        url_list[keyname] = [url, metric_record, tags, metric_type]
 
         tags = [""]
 
@@ -248,17 +248,17 @@ class Ns1Url:
         url = NS1_ENDPOINTS[keyname].format(
             apiendpoint=self.api_endpoint, query=query_string + "&agg=jobid&result=ERR_INSUF"
         )
-        urlList[keyname] = [url, metric_record, tags, metric_type]
+        url_list[keyname] = [url, metric_record, tags, metric_type]
 
         # pulsar all route map hits
         metric_record = "pulsar.routemap.hit"
         keyname = "pulsar.routemap.hit"
         url = NS1_ENDPOINTS[keyname].format(apiendpoint=self.api_endpoint, query=query_string)
-        urlList[keyname] = [url, metric_record, tags, metric_type]
+        url_list[keyname] = [url, metric_record, tags, metric_type]
 
         # pulsar all route map misses
         metric_record = "pulsar.routemap.miss"
         keyname = "pulsar.routemap.miss"
         url = NS1_ENDPOINTS[keyname].format(apiendpoint=self.api_endpoint, query=query_string)
-        urlList[keyname] = [url, metric_record, tags, metric_type]
-        return urlList
+        url_list[keyname] = [url, metric_record, tags, metric_type]
+        return url_list

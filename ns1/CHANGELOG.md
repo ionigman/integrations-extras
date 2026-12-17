@@ -4,7 +4,7 @@
 
 ***Removed***:
 
-* Remove the `qps` metrics (`ns1.qps`, `ns1.qps.zone`, `ns1.qps.record`), the `qps` config option, and dashboard refs. QPS has been deprecated in the NS1 API.
+* Remove the `qps` metrics (`ns1.qps`, `ns1.qps.zone`, `ns1.qps.record`), the `qps` config option, and dashboard refs. QPS has been deprecated in the NS1 Connect API.
 * Final cleanup for the `leases` and leases-per-second (`lps`) from the check.
   
 
@@ -14,6 +14,7 @@
 * Route metric extraction by metric key prefix, so zone and record names containing words such as `ttl`, `usage` or `billing` are no longer sent to the wrong extractor.
 * Save the usage counters when a metric query fails mid-run, so counts already submitted are not submitted again on the next run.
 * Log a warning when a metric cannot be extracted from an API response.
+* Updated sample dashboard with current product information.
 
 ## 2.0.1 / 2026-04-06
 

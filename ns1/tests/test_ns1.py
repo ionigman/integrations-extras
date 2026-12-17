@@ -181,7 +181,7 @@ def test_url_gen(aggregator, instance_1, requests_mock):
     requests_mock.get(url4, text=zoneres)
     check.get_pulsar_applications()
 
-    checkUrl = check.create_url(check.metrics, check.query_params, check.networks)
+    check_url = check.create_url(check.metrics, check.query_params, check.networks)
 
     assert check.get_pulsar_job_name_from_id("1xtvhvx") == "CDN Latency - Cloudflare"
     # if check.query_params:
@@ -194,50 +194,50 @@ def test_url_gen(aggregator, instance_1, requests_mock):
     assert query_string == "?period=1m&geo=*&asn=*"
     assert check.query_params["pulsar_period"] == "1m"
 
-    assert len(checkUrl) > 0
+    assert len(check_url) > 0
     assert check.api_endpoint is not None
     # usage
-    assert checkUrl["usage"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false"
-    assert checkUrl["usage.0"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false&networks=0"
+    assert check_url["usage"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false"
+    assert check_url["usage.0"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false&networks=0"
     url = "https://my.nsone.net/v1/stats/usage/dloc.com?period=1h&expand=false&networks=0"
-    assert checkUrl["usage.dloc.com.0"][0] == url
+    assert check_url["usage.dloc.com.0"][0] == url
     url = "https://my.nsone.net/v1/stats/usage/dloc.com?period=1h&expand=false&networks=0"
-    assert checkUrl["usage.dloc.com.0"][0] == url
-    for k, v in checkUrl.items():
+    assert check_url["usage.dloc.com.0"][0] == url
+    for k, v in check_url.items():
         url, name, tags, metric_type = v
         print("{key} = {val}".format(key=k, val=url))
     url = "https://my.nsone.net/v1/stats/usage/dloc.com/www.dloc.com/A?period=1h&expand=false&networks=0"
-    assert checkUrl["usage.www.dloc.com.A.0"][0] == url
+    assert check_url["usage.www.dloc.com.A.0"][0] == url
 
     # ttl
-    assert checkUrl["account.ttl.dloc.com"][0] == "https://my.nsone.net/v1/zones/dloc.com"
-    assert checkUrl["account.ttl.dloc.com"][2] == ["record:dloc.com"]
+    assert check_url["account.ttl.dloc.com"][0] == "https://my.nsone.net/v1/zones/dloc.com"
+    assert check_url["account.ttl.dloc.com"][2] == ["record:dloc.com"]
 
     # pulsar
     expect = "https://my.nsone.net/v1/pulsar/query/decisions?period=1h&agg=jobid"
-    assert checkUrl["pulsar.decisions"][0] == expect
+    assert check_url["pulsar.decisions"][0] == expect
     # pulsar by app
     expect = "https://my.nsone.net/v1/pulsar/apps/1xy4sn3/jobs/1xtvhvx/data?period=1m"
-    assert checkUrl["pulsar.performance.1xy4sn3.1xtvhvx"][0] == expect
+    assert check_url["pulsar.performance.1xy4sn3.1xtvhvx"][0] == expect
     expect = "https://my.nsone.net/v1/pulsar/apps/1xy4sn3/jobs/1xtvhvx/availability?period=1m"
-    assert checkUrl["pulsar.availability.1xy4sn3.1xtvhvx"][0] == expect
-    assert "pulsar.availability.ejgrgw.1xtvhvx" not in checkUrl
+    assert check_url["pulsar.availability.1xy4sn3.1xtvhvx"][0] == expect
+    assert "pulsar.availability.ejgrgw.1xtvhvx" not in check_url
 
     # pulsar by record
     expect = "https://my.nsone.net/v1/pulsar/query/decisions?period=1h&agg=jobid&record=www.dloc1.com_A"
-    assert checkUrl["pulsar.decisions.www.dloc1.com.A"][0] == expect
+    assert check_url["pulsar.decisions.www.dloc1.com.A"][0] == expect
     expect = "https://my.nsone.net/v1/pulsar/query/routemap/hit/record/www.dloc1.com/A?period=1h"
-    assert checkUrl["pulsar.routemap.hit.www.dloc1.com.A"][0] == expect
+    assert check_url["pulsar.routemap.hit.www.dloc1.com.A"][0] == expect
 
-    checkUrl = check.create_url(check.metrics, check.query_params, None)
+    check_url = check.create_url(check.metrics, check.query_params, None)
     # usage
-    assert checkUrl["usage"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false"
+    assert check_url["usage"][0] == "https://my.nsone.net/v1/stats/usage?period=1h&expand=false"
     url = "https://my.nsone.net/v1/stats/usage/dloc.com?period=1h&expand=false"
-    assert checkUrl["usage.dloc.com"][0] == url
+    assert check_url["usage.dloc.com"][0] == url
     url = "https://my.nsone.net/v1/stats/usage/dloc.com?period=1h&expand=false"
-    assert checkUrl["usage.dloc.com"][0] == url
+    assert check_url["usage.dloc.com"][0] == url
     url = "https://my.nsone.net/v1/stats/usage/dloc.com/www.dloc.com/A?period=1h&expand=false"
-    assert checkUrl["usage.www.dloc.com.A"][0] == url
+    assert check_url["usage.www.dloc.com.A"][0] == url
 
 
 def test_get_pulsar_app(aggregator, instance, requests_mock):
@@ -281,10 +281,10 @@ def test_get_pulsar_app(aggregator, instance, requests_mock):
     jobs = pulsar_apps[key][1]
     assert jobs[0]["jobid"] == "1xtvhvx"
     check.pulsar_apps = pulsar_apps
-    jobname = check.get_pulsar_job_name_from_id("1xtvhvx")
-    assert jobname == "CDN Latency - Cloudflare"
-    jobname = check.get_pulsar_job_name_from_id("xxx")
-    assert jobname == ""
+    job_name = check.get_pulsar_job_name_from_id("1xtvhvx")
+    assert job_name == "CDN Latency - Cloudflare"
+    job_name = check.get_pulsar_job_name_from_id("xxx")
+    assert job_name == ""
 
 
 USAGE_RESULT = """

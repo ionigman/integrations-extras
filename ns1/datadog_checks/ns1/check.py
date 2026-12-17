@@ -53,10 +53,10 @@ class Ns1Check(AgentCheck):
         self.get_usage_count()
 
         # create URLs to query API for all configured metrics
-        checkUrl = self.create_url(self.metrics, self.query_params, self.networks)
+        check_url = self.create_url(self.metrics, self.query_params, self.networks)
 
         try:
-            for k, v in checkUrl.items():
+            for k, v in check_url.items():
                 url, name, tags, metric_type = v
                 # Query API to get metrics
                 res = self.get_stats(url)
@@ -82,32 +82,32 @@ class Ns1Check(AgentCheck):
             for job in v[1]:
                 jobid = job["jobid"]
                 if jobid == pulsar_job_id:
-                    jobname = job["name"]
-                    return jobname
+                    job_name = job["name"]
+                    return job_name
         return ""
 
     def create_url(self, metrics, query_params, networks):
         # create dictionary with metrics name and url to check for all configured metrics in conf.yaml file
-        checkUrl = {}
+        check_url = {}
 
         for key, val in metrics.items():
             if key == "usage":
-                networknames = None
+                network_names = None
                 if networks and len(networks) > 0:
-                    networknames = self.get_networks(networks)
-                checkUrl.update(self.ns1.get_stats_url_usage(key, val, networknames))
+                    network_names = self.get_networks(networks)
+                check_url.update(self.ns1.get_stats_url_usage(key, val, network_names))
             elif key == "account":
-                checkUrl.update(self.ns1.get_zone_info_url(key, val))
-                checkUrl.update(self.ns1.get_plan_details_url(key, val))
+                check_url.update(self.ns1.get_zone_info_url(key, val))
+                check_url.update(self.ns1.get_plan_details_url(key, val))
             elif key == "pulsar":
-                checkUrl.update(self.ns1.get_pulsar_url(query_params))
+                check_url.update(self.ns1.get_pulsar_url(query_params))
             elif key == "pulsar_by_app":
                 self.pulsar_apps = self.get_pulsar_applications()
-                checkUrl.update(self.ns1.get_pulsar_by_app_url(val, self.pulsar_apps, query_params))
+                check_url.update(self.ns1.get_pulsar_by_app_url(val, self.pulsar_apps, query_params))
             elif key == "pulsar_by_record":
-                checkUrl.update(self.ns1.get_pulsar_by_record_url(val, query_params))
+                check_url.update(self.ns1.get_pulsar_by_record_url(val, query_params))
 
-        return checkUrl
+        return check_url
 
     def get_networks(self, networks):
         url = "{apiendpoint}/v1/networks".format(apiendpoint=self.api_endpoint)
@@ -141,9 +141,9 @@ class Ns1Check(AgentCheck):
         return result
 
     def get_usage_count(self):
-        cashedata = self.read_persistent_cache(self.NS1_CACHE_KEY)
-        if cashedata:
-            self.usage_count = json.loads(cashedata)
+        cachedata = self.read_persistent_cache(self.NS1_CACHE_KEY)
+        if cachedata:
+            self.usage_count = json.loads(cachedata)
         else:
             self.usage_count = {"usage": [0, 0]}
             self.set_usage_count()
@@ -185,8 +185,8 @@ class Ns1Check(AgentCheck):
         res = self.get_stats(url)
         apps = {}
         for app in res:
-            joburl = url + "/{app_id}/jobs".format(app_id=app["appid"])
-            jobs = self.get_stats(joburl)
+            job_url = url + "/{app_id}/jobs".format(app_id=app["appid"])
+            jobs = self.get_stats(job_url)
             apps[app["appid"]] = [app["name"], jobs]
         return apps
 
@@ -218,10 +218,10 @@ class Ns1Check(AgentCheck):
         self.usage_count[key] = [latest_timestamp, latest_count]
         return latest_count
 
-    def extract_pulsar_count_by_job(self, key, jsonResult):
+    def extract_pulsar_count_by_job(self, key, json_result):
         try:
-            graphs = jsonResult["graphs"]
-            # this is called for each url in checkUrl dictionary
+            graphs = json_result["graphs"]
+            # this is called for each url in check_url dictionary
             # get last timestamp and count from self.usage_count
             # make sure decisions are queried with period of 2d in order to get sumarry per 12 hours,
             # so then we can just take last bucket and check count
@@ -231,8 +231,8 @@ class Ns1Check(AgentCheck):
 
             for element in graphs:
                 graph = element["graph"]
-                jobtags = element["tags"]
-                jobid = jobtags["jobid"]
+                job_tags = element["tags"]
+                jobid = job_tags["jobid"]
                 # sort graph array
                 # find last timestamp that is >= last time stamp saved in file
                 res = sorted(graph, key=lambda x: x[0], reverse=True)
@@ -248,9 +248,9 @@ class Ns1Check(AgentCheck):
             self.log.warning("%s failed to extract pulsar job counts for %s", self.LOG_MSG_PREFIX, key, exc_info=True)
             return None, False
 
-    def extract_pulsar_count(self, key, jsonResult):
+    def extract_pulsar_count(self, key, json_result):
         try:
-            graphs = jsonResult["graphs"]
+            graphs = json_result["graphs"]
             # get last timestamp and count from self.usage_count
             curr_timestamp = 0
             curr_count = 0
@@ -282,7 +282,7 @@ class Ns1Check(AgentCheck):
             self.log.warning("%s failed to extract pulsar count for %s", self.LOG_MSG_PREFIX, key, exc_info=True)
             return None, False
 
-    def extract_pulsar_response_time(self, jsonResult):
+    def extract_pulsar_response_time(self, json_result):
         try:
             geo = "*"
             asn = "*"
@@ -292,7 +292,7 @@ class Ns1Check(AgentCheck):
                 if "pulsar_asn" in self.query_params:
                     asn = self.query_params["pulsar_asn"]
 
-            graph = jsonResult["graph"]
+            graph = json_result["graph"]
             data = graph[geo][asn]
             res = sorted(data, key=lambda x: x[0], reverse=True)
             response_time = res[0][1]
@@ -301,9 +301,9 @@ class Ns1Check(AgentCheck):
             self.log.warning("%s failed to extract pulsar response time", self.LOG_MSG_PREFIX, exc_info=True)
             return None, False
 
-    def extract_pulsar_availability(self, jsonResult):
+    def extract_pulsar_availability(self, json_result):
         try:
-            graphs = jsonResult["graphs"]
+            graphs = json_result["graphs"]
             for element in graphs:
                 graph = element["graph"]
                 res = sorted(graph, key=lambda x: x[0], reverse=True)
@@ -316,12 +316,12 @@ class Ns1Check(AgentCheck):
             self.log.warning("%s failed to extract pulsar availability", self.LOG_MSG_PREFIX, exc_info=True)
             return None, False
 
-    def extract_usage_count(self, key, jsonResult):
+    def extract_usage_count(self, key, json_result):
         try:
             # usage api will return array of dictionaries, one per network. Without a "networks" filter
             # the first element is always network 0; with networks=X in the url (see get_stats_url_usage)
             # the result only contains that network, so the first element is the one we want.
-            graph = jsonResult[0]["graph"]
+            graph = json_result[0]["graph"]
             # 'graph' is list of lists, each element being [timestamp, query_count]
             # each element is the count for its own time bucket, so submit what is new since last run
             result = self._delta_since_last(key, graph)
@@ -331,26 +331,26 @@ class Ns1Check(AgentCheck):
             self.log.warning("%s failed to extract usage count for %s", self.LOG_MSG_PREFIX, key, exc_info=True)
             return None, False
 
-    def extract_records_ttl(self, jsonResult):
+    def extract_records_ttl(self, json_result):
         try:
-            zoneTtl = {}
-            for zone in jsonResult["records"]:
-                zoneTtl[zone["domain"]] = zone["ttl"]
-            return zoneTtl, True
+            zone_ttl = {}
+            for zone in json_result["records"]:
+                zone_ttl[zone["domain"]] = zone["ttl"]
+            return zone_ttl, True
         except Exception:
             self.log.warning("%s failed to extract record TTLs", self.LOG_MSG_PREFIX, exc_info=True)
             return None, False
 
-    def extract_billing(self, jsonResult):
+    def extract_billing(self, json_result):
         try:
             billing = {}
             billing["queries"] = {
-                "usage": jsonResult["totals"]["queries"],
-                "limit": jsonResult["any"]["query_credit"],
+                "usage": json_result["totals"]["queries"],
+                "limit": json_result["any"]["query_credit"],
             }
             billing["records"] = {
-                "usage": jsonResult["totals"]["records"],
-                "limit": jsonResult["any"]["record_credit"],
+                "usage": json_result["totals"]["records"],
+                "limit": json_result["any"]["record_credit"],
             }
             return billing, True
         except Exception:
@@ -461,7 +461,7 @@ class Ns1Check(AgentCheck):
         elif metric_name == "pulsar.decisions":
             for k, v in metric_value.items():
                 pulsar_job_id = self.remove_prefix(k, "pulsar.decisions.")
-                tags = ["resource:{jobname}".format(jobname=self.get_pulsar_job_name_from_id(pulsar_job_id))]
+                tags = ["resource:{job_name}".format(job_name=self.get_pulsar_job_name_from_id(pulsar_job_id))]
                 if metric_type == "gauge":
                     self.gauge('ns1.{name}'.format(name=metric_name), v, tags)
                 elif metric_type == "count":

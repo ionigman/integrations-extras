@@ -1,6 +1,6 @@
 {
-    "title": "NS1 Dashboard",
-    "description": "This dashboard provides IBM NS1 Connect usage metrics through the Datadog Agent.\n\n**Links**\n\n- [NS1](https://ns1.com/blog)\n- [NS1 Blog](https://ns1.com/blog)\n- [NS1 API Documentation](https://ns1.com/api)",
+    "title": "IBM NS1 Connect Dashboard",
+    "description": "sample dashboard for IBM NS1 Connect usage and billing metrics",
     "widgets": [
         {
             "id": 5078612322855968,
