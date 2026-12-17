@@ -1,11 +1,11 @@
 {
     "title": "NS1 Dashboard",
-    "description": "This dashboard provides NS1 service metrics through the Datadog Agent.\n\n**Links**\n\n- [NS1](https://ns1.com/blog)\n- [NS1 Blog](https://ns1.com/blog)\n- [NS1 API Documentation](https://ns1.com/api)",
+    "description": "This dashboard provides IBM NS1 Connect usage metrics through the Datadog Agent.\n\n**Links**\n\n- [NS1](https://ns1.com/blog)\n- [NS1 Blog](https://ns1.com/blog)\n- [NS1 API Documentation](https://ns1.com/api)",
     "widgets": [
         {
             "id": 5078612322855968,
             "definition": {
-                "title": "About NS1",
+                "title": "IBM NS1 Connect",
                 "type": "group",
                 "background_color": "gray",
                 "show_title": true,
@@ -34,7 +34,7 @@
                         "id": 5513801284927282,
                         "definition": {
                             "type": "note",
-                            "content": "This dashboard provides NS1 service metrics through the Datadog Agent.\n",
+                            "content": "This dashboard provides IBM NS1 Connect usage metrics through the Datadog Agent.\n",
                             "background_color": "transparent",
                             "font_size": "18",
                             "text_align": "left",
@@ -55,7 +55,7 @@
                         "id": 4970382641380882,
                         "definition": {
                             "type": "note",
-                            "content": "**Links**\n\n- [NS1](https://ns1.com/blog)\n- [NS1 Blog](https://ns1.com/blog)\n- [NS1 API Documentation](https://ns1.com/api)",
+                            "content": "**Links**\n\n- [IBM NS1 Connect](https://www.ibm.com/products/ns1-connect)\n- [IBM NS1 Connect API Documentation](https://developer.ibm.com/apis/catalog/ns1--ibm-ns1-connect-api/Introduction)",
                             "background_color": "transparent",
                             "font_size": "18",
                             "text_align": "left",
